@@ -3,31 +3,35 @@ import { Capacitor } from '@capacitor/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { OutcomeModal } from './components/OutcomeModal';
+import { PuzzleDock } from './components/PuzzleDock';
+import { SplashLoader } from './components/SplashLoader';
 import { TitleScreen } from './components/TitleScreen';
-import { ColonyFlowEngine } from './game/engine';
-import { CAMPAIGN_LEVELS, generateSkirmishLevel } from './game/levels';
+import { ColonyPuzzleEngine } from './game/engine';
+import { generateEndlessPuzzle, PUZZLE_LEVELS } from './game/levels';
 import { sound } from './game/sound';
 import type {
-  Difficulty,
   GamePhase,
-  HudSnapshot,
-  LevelBlueprint,
   LevelProgress,
+  PixelLevelBlueprint,
+  PuzzleHudSnapshot,
 } from './game/types';
 
-const PROGRESS_KEY = 'colony_flow_progress_v1';
+const PROGRESS_KEY = 'colony_flow_puzzle_progress_v2';
 
 function loadProgress(): LevelProgress {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
-    if (!raw) return { completedIds: [], bestTimes: {} };
+    if (!raw) return { completedIds: [], bestMoves: {}, bestStars: {} };
     const parsed = JSON.parse(raw) as Partial<LevelProgress>;
     return {
       completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
-      bestTimes: parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {},
+      bestMoves:
+        parsed.bestMoves && typeof parsed.bestMoves === 'object' ? parsed.bestMoves : {},
+      bestStars:
+        parsed.bestStars && typeof parsed.bestStars === 'object' ? parsed.bestStars : {},
     };
   } catch {
-    return { completedIds: [], bestTimes: {} };
+    return { completedIds: [], bestMoves: {}, bestStars: {} };
   }
 }
 
@@ -39,32 +43,35 @@ function saveProgress(prog: LevelProgress): void {
   }
 }
 
-const INITIAL_HUD: HudSnapshot = {
-  playerNodes: 1,
-  enemyNodes: 1,
-  neutralNodes: 3,
-  playerPop: 32,
-  enemyPop: 24,
-  totalPop: 56,
-  elapsedSec: 0,
-  activeStreams: 0,
+const INITIAL_HUD: PuzzleHudSnapshot = {
+  remainingBlocks: PUZZLE_LEVELS[0].totalBlocks,
+  totalBlocks: PUZZLE_LEVELS[0].totalBlocks,
+  clearedBlocks: 0,
+  slots: [null, null, null, null, null],
+  lanes: PUZZLE_LEVELS[0].lanes,
+  activeAnts: 0,
+  movesUsed: 0,
+  isJammed: false,
+  starsEarned: 3,
 };
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<ColonyFlowEngine | null>(null);
+  const engineRef = useRef<ColonyPuzzleEngine | null>(null);
 
+  const [showSplash, setShowSplash] = useState(true);
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
   const [progress, setProgress] = useState<LevelProgress>(() => loadProgress());
   const [currentIndex, setCurrentIndex] = useState<number>(() => {
     const p = loadProgress();
-    const firstIncomplete = CAMPAIGN_LEVELS.findIndex((l) => !p.completedIds.includes(l.id));
-    return firstIncomplete === -1 ? 0 : firstIncomplete;
+    const firstOpen = PUZZLE_LEVELS.findIndex((l) => !p.completedIds.includes(l.id));
+    return firstOpen === -1 ? 0 : firstOpen;
   });
-  const [activeLevel, setActiveLevel] = useState<LevelBlueprint>(CAMPAIGN_LEVELS[0]);
-  const [isSkirmish, setIsSkirmish] = useState(false);
-  const [skirmishDifficulty, setSkirmishDifficulty] = useState<Difficulty>('tactical');
-  const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const [activeLevel, setActiveLevel] = useState<PixelLevelBlueprint>(PUZZLE_LEVELS[0]);
+  const [isEndless, setIsEndless] = useState(false);
+  const [hud, setHud] = useState<PuzzleHudSnapshot>(INITIAL_HUD);
+  const [outcomeStars, setOutcomeStars] = useState(3);
+  const [hintLane, setHintLane] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
 
   const activeLevelRef = useRef(activeLevel);
@@ -72,79 +79,89 @@ export default function App() {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
-  const handleOutcome = useCallback((outcome: 'VICTORY' | 'GAME_OVER', elapsedSec: number) => {
-    if (outcome === 'VICTORY') {
-      const lvl = activeLevelRef.current;
-      if (lvl.sectorNumber <= 9) {
-        setProgress((prev) => {
-          const completedIds = prev.completedIds.includes(lvl.id)
-            ? prev.completedIds
-            : [...prev.completedIds, lvl.id];
-          const prevBest = prev.bestTimes[lvl.id];
-          const bestTimes = {
-            ...prev.bestTimes,
-            [lvl.id]: prevBest !== undefined ? Math.min(prevBest, elapsedSec) : elapsedSec,
-          };
-          const next = { completedIds, bestTimes };
-          saveProgress(next);
-          return next;
-        });
+  const handleOutcome = useCallback(
+    (outcome: 'VICTORY' | 'GAME_OVER', movesUsed: number, starsEarned: number) => {
+      setOutcomeStars(starsEarned);
+      if (outcome === 'VICTORY') {
+        const lvl = activeLevelRef.current;
+        if (lvl.levelNumber <= 9) {
+          setProgress((prev) => {
+            const completedIds = prev.completedIds.includes(lvl.id)
+              ? prev.completedIds
+              : [...prev.completedIds, lvl.id];
+            const prevBest = prev.bestMoves[lvl.id];
+            const bestMoves = {
+              ...prev.bestMoves,
+              [lvl.id]: prevBest !== undefined ? Math.min(prevBest, movesUsed) : movesUsed,
+            };
+            const prevStars = prev.bestStars[lvl.id] ?? 0;
+            const bestStars = {
+              ...prev.bestStars,
+              [lvl.id]: Math.max(prevStars, starsEarned),
+            };
+            const next = { completedIds, bestMoves, bestStars };
+            saveProgress(next);
+            return next;
+          });
+        }
       }
-    }
-    setPhase(outcome);
-  }, []);
+      setHintLane(null);
+      setPhase(outcome);
+    },
+    []
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const engine = new ColonyFlowEngine(canvas, {
+    const engine = new ColonyPuzzleEngine(canvas, {
       onHudUpdate: (snapshot) => setHud(snapshot),
       onOutcome: handleOutcome,
     });
     engineRef.current = engine;
-    engine.loadLevel(CAMPAIGN_LEVELS[0], true);
+    engine.loadLevel(PUZZLE_LEVELS[2], true);
     engine.startLoop();
 
-    const handleResize = () => engine.resize();
+    const ro = new ResizeObserver(() => engine.resize());
+    ro.observe(canvas);
+
     const handleBlur = () => {
-      engine.clearPointerState();
       if (phaseRef.current === 'PLAYING') {
         engine.setPaused(true);
         setPhase('PAUSED');
       }
     };
-
-    window.addEventListener('resize', handleResize);
     window.addEventListener('blur', handleBlur);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      ro.disconnect();
       window.removeEventListener('blur', handleBlur);
       engine.destroy();
       engineRef.current = null;
     };
   }, [handleOutcome]);
 
-  const startCampaignSector = useCallback((index: number) => {
+  const startCampaignLevel = useCallback((index: number) => {
     sound.unlock();
     sound.playClick();
-    const clampedIdx = Math.max(0, Math.min(CAMPAIGN_LEVELS.length - 1, index));
-    const lvl = CAMPAIGN_LEVELS[clampedIdx];
+    const clampedIdx = Math.max(0, Math.min(PUZZLE_LEVELS.length - 1, index));
+    const lvl = PUZZLE_LEVELS[clampedIdx];
     setCurrentIndex(clampedIdx);
-    setIsSkirmish(false);
+    setIsEndless(false);
     setActiveLevel(lvl);
+    setHintLane(null);
     setPhase('PLAYING');
     engineRef.current?.loadLevel(lvl, false);
   }, []);
 
-  const startSkirmish = useCallback((difficulty: Difficulty) => {
+  const startEndless = useCallback(() => {
     sound.unlock();
     sound.playClick();
-    const lvl = generateSkirmishLevel(difficulty);
-    setIsSkirmish(true);
-    setSkirmishDifficulty(difficulty);
+    const lvl = generateEndlessPuzzle();
+    setIsEndless(true);
     setActiveLevel(lvl);
+    setHintLane(null);
     setPhase('PLAYING');
     engineRef.current?.loadLevel(lvl, false);
   }, []);
@@ -152,8 +169,9 @@ export default function App() {
   const handleRestart = useCallback(() => {
     sound.unlock();
     sound.playClick();
-    if (isSkirmish) {
-      const fresh = generateSkirmishLevel(skirmishDifficulty);
+    setHintLane(null);
+    if (isEndless) {
+      const fresh = generateEndlessPuzzle();
       setActiveLevel(fresh);
       setPhase('PLAYING');
       engineRef.current?.loadLevel(fresh, false);
@@ -161,13 +179,25 @@ export default function App() {
       setPhase('PLAYING');
       engineRef.current?.loadLevel(activeLevelRef.current, false);
     }
-  }, [isSkirmish, skirmishDifficulty]);
+  }, [isEndless]);
 
-  const handleNextSector = useCallback(() => {
-    if (!isSkirmish && currentIndex + 1 < CAMPAIGN_LEVELS.length) {
-      startCampaignSector(currentIndex + 1);
+  const handleNextLevel = useCallback(() => {
+    if (!isEndless && currentIndex + 1 < PUZZLE_LEVELS.length) {
+      startCampaignLevel(currentIndex + 1);
     }
-  }, [currentIndex, isSkirmish, startCampaignSector]);
+  }, [currentIndex, isEndless, startCampaignLevel]);
+
+  const handleDeployLane = useCallback((laneIdx: number) => {
+    setHintLane(null);
+    engineRef.current?.deployLane(laneIdx);
+  }, []);
+
+  const handleHint = useCallback(() => {
+    sound.unlock();
+    sound.playClick();
+    const safeLane = engineRef.current?.findSafeHintLane() ?? null;
+    setHintLane(safeLane);
+  }, []);
 
   const handleToggleMute = useCallback(() => {
     setMuted((prev) => {
@@ -195,43 +225,52 @@ export default function App() {
 
   const handleTitleMenu = useCallback(() => {
     sound.playClick();
+    setHintLane(null);
     setPhase('TITLE_MENU');
-    engineRef.current?.loadLevel(CAMPAIGN_LEVELS[0], true);
+    engineRef.current?.loadLevel(PUZZLE_LEVELS[2], true);
   }, []);
 
-  const handleCutAll = useCallback(() => {
-    sound.unlock();
-    engineRef.current?.severAllPlayerStreams();
+  const handleSplashDone = useCallback(() => {
+    setShowSplash(false);
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (showSplash) return;
       if (e.key === 'Escape') {
-        if (phaseRef.current === 'PLAYING') {
-          handlePause();
-        } else if (phaseRef.current === 'PAUSED') {
-          handleResume();
-        }
+        if (phaseRef.current === 'PLAYING') handlePause();
+        else if (phaseRef.current === 'PAUSED') handleResume();
       } else if ((e.key === 'Enter' || e.key === ' ') && phaseRef.current === 'TITLE_MENU') {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag !== 'BUTTON') {
           e.preventDefault();
-          startCampaignSector(currentIndex);
+          startCampaignLevel(currentIndex);
         }
+      } else if (phaseRef.current === 'PLAYING' && ['1', '2', '3', '4'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        handleDeployLane(idx);
+      } else if (e.key.toLowerCase() === 'h' && phaseRef.current === 'PLAYING') {
+        handleHint();
       } else if (e.key.toLowerCase() === 'r' && phaseRef.current !== 'TITLE_MENU') {
         handleRestart();
-      } else if (e.key.toLowerCase() === 'c' && phaseRef.current === 'PLAYING') {
-        handleCutAll();
       } else if (e.key.toLowerCase() === 'm') {
         handleToggleMute();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentIndex, handleCutAll, handlePause, handleRestart, handleResume, handleToggleMute, startCampaignSector]);
+  }, [
+    currentIndex,
+    handleDeployLane,
+    handleHint,
+    handlePause,
+    handleRestart,
+    handleResume,
+    handleToggleMute,
+    showSplash,
+    startCampaignLevel,
+  ]);
 
-  // Android hardware back button support via Capacitor
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const listenerPromise = CapApp.addListener('backButton', () => {
@@ -253,45 +292,7 @@ export default function App() {
   }, [handlePause, handleTitleMenu]);
 
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#080d11]">
-      {/* Isolated Full-Viewport Game Canvas */}
-      <canvas
-        ref={canvasRef}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          engineRef.current?.handlePointerDown(e.clientX, e.clientY, e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          engineRef.current?.handlePointerMove(e.clientX, e.clientY, e.pointerId);
-        }}
-        onPointerUp={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-            e.currentTarget.releasePointerCapture(e.pointerId);
-          }
-          engineRef.current?.handlePointerUp(e.clientX, e.clientY, e.pointerId);
-        }}
-        onPointerCancel={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-            e.currentTarget.releasePointerCapture(e.pointerId);
-          }
-          engineRef.current?.clearPointerState();
-        }}
-        className="block w-full h-full touch-none cursor-crosshair"
-      />
-
-      {phase === 'TITLE_MENU' && (
-        <div className="absolute inset-0 z-20">
-          <TitleScreen
-            progress={progress}
-            selectedSectorIndex={currentIndex}
-            muted={muted}
-            onToggleMute={handleToggleMute}
-            onStartCampaign={startCampaignSector}
-            onStartSkirmish={startSkirmish}
-          />
-        </div>
-      )}
-
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#1b3a24] flex flex-col">
       {phase !== 'TITLE_MENU' && (
         <GameHud
           level={activeLevel}
@@ -299,8 +300,35 @@ export default function App() {
           muted={muted}
           onToggleMute={handleToggleMute}
           onPause={handlePause}
-          onCutAll={handleCutAll}
+          onRestart={handleRestart}
+          onHint={handleHint}
         />
+      )}
+
+      <div className="relative flex-1 min-h-0 w-full">
+        <canvas ref={canvasRef} className="block w-full h-full touch-none" />
+      </div>
+
+      {phase !== 'TITLE_MENU' && (
+        <PuzzleDock
+          hud={hud}
+          hintLane={hintLane}
+          hintText={activeLevel.hint}
+          onDeployLane={handleDeployLane}
+        />
+      )}
+
+      {phase === 'TITLE_MENU' && (
+        <div className="absolute inset-0 z-20">
+          <TitleScreen
+            progress={progress}
+            selectedLevelIndex={currentIndex}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onStartLevel={startCampaignLevel}
+            onStartEndless={startEndless}
+          />
+        </div>
       )}
 
       {(phase === 'PAUSED' || phase === 'VICTORY' || phase === 'GAME_OVER') && (
@@ -308,13 +336,16 @@ export default function App() {
           phase={phase}
           level={activeLevel}
           hud={hud}
-          hasNextSector={!isSkirmish && currentIndex + 1 < CAMPAIGN_LEVELS.length}
+          starsEarned={outcomeStars}
+          hasNextLevel={!isEndless && currentIndex + 1 < PUZZLE_LEVELS.length}
           onResume={handleResume}
           onRestart={handleRestart}
-          onNextSector={handleNextSector}
+          onNextLevel={handleNextLevel}
           onTitleMenu={handleTitleMenu}
         />
       )}
+
+      {showSplash && <SplashLoader onDone={handleSplashDone} />}
     </main>
   );
 }

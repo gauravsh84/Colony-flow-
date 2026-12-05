@@ -1,85 +1,98 @@
-import { ArrowRight, Home, Play, RotateCcw } from 'lucide-react';
-import type { GamePhase, HudSnapshot, LevelBlueprint } from '../game/types';
+import { ArrowRight, Home, Play, RotateCcw, Star } from 'lucide-react';
+import type { GamePhase, PixelLevelBlueprint, PuzzleHudSnapshot } from '../game/types';
 
 interface OutcomeModalProps {
   phase: Extract<GamePhase, 'PAUSED' | 'VICTORY' | 'GAME_OVER'>;
-  level: LevelBlueprint;
-  hud: HudSnapshot;
-  hasNextSector: boolean;
+  level: PixelLevelBlueprint;
+  hud: PuzzleHudSnapshot;
+  starsEarned: number;
+  hasNextLevel: boolean;
   onResume: () => void;
   onRestart: () => void;
-  onNextSector: () => void;
+  onNextLevel: () => void;
   onTitleMenu: () => void;
-}
-
-function formatTimer(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export function OutcomeModal({
   phase,
   level,
   hud,
-  hasNextSector,
+  starsEarned,
+  hasNextLevel,
   onResume,
   onRestart,
-  onNextSector,
+  onNextLevel,
   onTitleMenu,
 }: OutcomeModalProps) {
   const title =
     phase === 'VICTORY'
-      ? 'Sector Cleared'
+      ? 'Mosaic Cleared!'
       : phase === 'GAME_OVER'
-        ? 'Colony Overrun'
+        ? 'Colony Jammed'
         : 'Paused';
 
   const subtitle =
     phase === 'VICTORY'
-      ? `All rival hives neutralized in ${level.name}.`
+      ? `Great teamwork! Every block in ${level.name} was carried away.`
       : phase === 'GAME_OVER'
-        ? `Your biomass reserves fell in ${level.name}.`
-        : `${level.sectorNumber <= 9 ? `Sector ${level.sectorNumber}: ` : ''}${level.name}`;
+        ? 'All 5 waiting slots filled with colors still buried inside.'
+        : `${level.levelNumber <= 9 ? `Level ${level.levelNumber}: ` : ''}${level.name}`;
 
   return (
     <div
-      className="fixed inset-0 z-30 bg-[#060a0e]/82 flex items-center justify-center p-4"
+      className="fixed inset-0 z-30 bg-black/75 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-sm rounded-2xl bg-[#0c141b] border border-slate-800 p-6 text-center">
+      <div className="w-full max-w-sm rounded-3xl bg-[#16301d] border-2 border-emerald-700/80 p-6 text-center shadow-2xl">
+        {/* 3-Star Celebration Row */}
+        {phase === 'VICTORY' && (
+          <div className="flex items-center justify-center gap-2 mb-3">
+            {[1, 2, 3].map((s) => (
+              <Star
+                key={s}
+                className={`w-9 h-9 transition-transform duration-200 ${
+                  s <= starsEarned
+                    ? 'text-amber-400 fill-amber-400 scale-110'
+                    : 'text-emerald-950 fill-emerald-950/60'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
         <div
           className={`text-xs font-mono-tabular tracking-wide mb-1 ${
             phase === 'VICTORY'
-              ? 'text-emerald-400'
+              ? 'text-lime-300'
               : phase === 'GAME_OVER'
-                ? 'text-rose-400'
-                : 'text-slate-400'
+                ? 'text-rose-300'
+                : 'text-emerald-200/75'
           }`}
         >
-          {phase === 'VICTORY' ? 'Victory' : phase === 'GAME_OVER' ? 'Defeat' : 'Tactical Hold'}
+          {phase === 'VICTORY' ? 'Complete' : phase === 'GAME_OVER' ? 'Try Again' : 'On Hold'}
         </div>
 
-        <h2 className="font-display text-2xl font-bold text-white mb-1">{title}</h2>
-        <p className="text-sm text-slate-400 mb-5">{subtitle}</p>
+        <h2 className="font-display text-2xl font-extrabold text-white mb-1">{title}</h2>
+        <p className="text-sm text-emerald-100/80 mb-5">{subtitle}</p>
 
-        {/* Clean Unboxed Metrics Strip */}
-        <div className="flex items-center justify-center gap-4 py-3 mb-6 border-y border-slate-800/80 text-xs font-mono-tabular text-slate-300">
+        <div className="flex items-center justify-center gap-4 py-3 mb-6 border-y border-emerald-800/70 text-xs font-mono-tabular text-emerald-100">
           <div>
-            <div className="text-slate-500">Time</div>
-            <div className="text-sm font-bold text-white mt-0.5">{formatTimer(hud.elapsedSec)}</div>
+            <div className="text-emerald-200/60">Cleared</div>
+            <div className="text-sm font-bold text-lime-300 mt-0.5">
+              {hud.clearedBlocks}/{hud.totalBlocks}
+            </div>
           </div>
-          <span className="text-slate-700" aria-hidden="true">/</span>
+          <span className="text-emerald-800" aria-hidden="true">/</span>
           <div>
-            <div className="text-slate-500">Colonies</div>
-            <div className="text-sm font-bold text-emerald-400 mt-0.5">{hud.playerNodes}</div>
+            <div className="text-emerald-200/60">Moves</div>
+            <div className="text-sm font-bold text-white mt-0.5">{hud.movesUsed}</div>
           </div>
-          <span className="text-slate-700" aria-hidden="true">/</span>
+          <span className="text-emerald-800" aria-hidden="true">/</span>
           <div>
-            <div className="text-slate-500">Biomass</div>
-            <div className="text-sm font-bold text-white mt-0.5">{hud.playerPop}</div>
+            <div className="text-emerald-200/60">Left</div>
+            <div className="text-sm font-bold text-white mt-0.5">{hud.remainingBlocks}</div>
           </div>
         </div>
 
@@ -88,20 +101,20 @@ export function OutcomeModal({
             <button
               type="button"
               onClick={onResume}
-              className="min-h-[48px] w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="min-h-[48px] w-full rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-4 border-amber-600"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>Resume</span>
             </button>
           )}
 
-          {phase === 'VICTORY' && hasNextSector && (
+          {phase === 'VICTORY' && hasNextLevel && (
             <button
               type="button"
-              onClick={onNextSector}
-              className="min-h-[48px] w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              onClick={onNextLevel}
+              className="min-h-[48px] w-full rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-4 border-amber-600"
             >
-              <span>Next Sector</span>
+              <span>Next Level</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}
@@ -109,20 +122,20 @@ export function OutcomeModal({
           <button
             type="button"
             onClick={onRestart}
-            className={`min-h-[48px] w-full rounded-xl font-display font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              phase === 'GAME_OVER' || (phase === 'VICTORY' && !hasNextSector)
-                ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold'
-                : 'bg-[#121e28] hover:bg-[#182734] border border-slate-700 text-slate-200'
+            className={`min-h-[48px] w-full rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              phase === 'GAME_OVER' || (phase === 'VICTORY' && !hasNextLevel)
+                ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-b-4 border-amber-600'
+                : 'bg-[#1f4428] hover:bg-[#275633] border border-emerald-700/70 text-white'
             }`}
           >
             <RotateCcw className="w-4 h-4" />
-            <span>{phase === 'VICTORY' ? 'Play Again' : 'Retry Sector'}</span>
+            <span>{phase === 'VICTORY' ? 'Play Again' : 'Retry Level'}</span>
           </button>
 
           <button
             type="button"
             onClick={onTitleMenu}
-            className="min-h-[48px] w-full rounded-xl bg-transparent hover:bg-slate-800/60 text-slate-300 font-medium text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="min-h-[48px] w-full rounded-2xl bg-transparent hover:bg-emerald-900/50 text-emerald-100 font-medium text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Title Menu</span>

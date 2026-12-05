@@ -137,21 +137,22 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastTickAt < 85) return;
+    if (nowMs - this.lastTickAt < 65) return;
     this.lastTickAt = nowMs;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(240 + Math.random() * 90, now);
-    osc.frequency.exponentialRampToValueAtTime(120, now + 0.035);
-    gain.gain.setValueAtTime(0.025, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    const base = 420 + Math.random() * 140;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.35, now + 0.04);
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.045);
+    osc.stop(now + 0.055);
   }
 
   public playVictory(): void {

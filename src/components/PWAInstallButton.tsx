@@ -101,10 +101,10 @@ export function PWAInstallButton() {
           >
             <div className="w-full max-w-sm rounded-2xl bg-[#0c141b] border border-slate-800 p-6">
               <h3 className="font-display text-lg font-bold text-white mb-2">
-                Install Colony Flow
+                Install CubieAnts
               </h3>
               <p className="text-sm text-slate-300 leading-relaxed mb-5">
-                Tap the Share button in Safari, then choose Add to Home Screen to launch Colony Flow offline in full screen.
+                Tap the Share button in Safari, then choose Add to Home Screen to launch CubieAnts offline in full screen.
               </p>
               <button
                 type="button"

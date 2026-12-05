@@ -1,6 +1,6 @@
 {
   "name": "Colony Flow",
-  "description": "Tactical node-flow conquest game with drag-to-connect streams, severing swipes, and multi-hive AI battles.",
+  "description": "Relaxing ant-colony pixel-art dismantling puzzle with 5 waiting slots, queued color lanes, and offline Android support.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
