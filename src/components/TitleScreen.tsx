@@ -62,7 +62,7 @@ export function TitleScreen({
       </div>
 
       {/* Top utility bar */}
-      <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 pt-5 sm:pt-7">
+      <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 pt-safe-title">
         <div className="flex items-center gap-2 text-xs text-emerald-100/85 font-mono-tabular">
           <span>
             Levels {completedCount}/{PUZZLE_LEVELS.length}
@@ -142,7 +142,7 @@ export function TitleScreen({
       </div>
 
       {/* Bottom footer line */}
-      <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 pb-4 sm:pb-6 text-xs text-emerald-100/70">
+      <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 pb-safe-footer text-xs text-emerald-100/70">
         <span className="hidden sm:inline">
           Up Next: Level {nextLevel.levelNumber} · {nextLevel.name}
         </span>

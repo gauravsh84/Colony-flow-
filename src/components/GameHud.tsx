@@ -23,7 +23,7 @@ export function GameHud({
   const pct = hud.totalBlocks > 0 ? hud.clearedBlocks / hud.totalBlocks : 0;
 
   return (
-    <header className="w-full shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 bg-[#16311d] border-b border-emerald-900/80">
+    <header className="w-full shrink-0 px-3 sm:px-5 pt-safe-hud pb-2 flex items-center justify-between gap-2 bg-[#16311d] border-b border-emerald-900/80">
       {/* Left: Pause & Level Label */}
       <div className="flex items-center gap-2">
         <button

@@ -17,5 +17,10 @@ export default {
       androidSplashResourceName: 'splash',
       showSpinner: false,
     },
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'DARK',
+      hidden: false,
+    },
   },
 };

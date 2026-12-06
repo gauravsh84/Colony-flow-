@@ -81,7 +81,7 @@ export function PuzzleDock({
 
   return (
     <section
-      className="w-full shrink-0 bg-[#3c2414] border-t-4 border-[#6c4226] px-3 sm:px-6 pt-2.5 pb-3 sm:pb-4"
+      className="w-full shrink-0 bg-[#3c2414] border-t-4 border-[#6c4226] px-3 sm:px-6 pt-2.5 pb-safe-dock"
       aria-label="Waiting slots and ant box lanes"
     >
       <div className="max-w-xl mx-auto space-y-2.5">

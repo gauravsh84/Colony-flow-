@@ -31,6 +31,36 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pt-safe-hud {
+  padding-top: calc(0.625rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+}
+
+.pt-safe-title {
+  padding-top: calc(1.25rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+}
+
+.pb-safe-dock {
+  padding-bottom: calc(0.75rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+.pb-safe-footer {
+  padding-bottom: calc(1rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+@media (min-width: 640px) {
+  .pt-safe-title {
+    padding-top: calc(1.75rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
+
+  .pb-safe-dock {
+    padding-bottom: calc(1rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .pb-safe-footer {
+    padding-bottom: calc(1.5rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

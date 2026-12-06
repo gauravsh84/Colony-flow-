@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/700.css';
@@ -17,6 +17,7 @@ import './index.css';
 registerSW({ immediate: true });
 
 if (Capacitor.isNativePlatform()) {
+  void SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {});
   void SplashScreen.hide().catch(() => {});
 }
 
