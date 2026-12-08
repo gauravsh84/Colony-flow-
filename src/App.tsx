@@ -6,8 +6,15 @@ import { OutcomeModal } from './components/OutcomeModal';
 import { PuzzleDock } from './components/PuzzleDock';
 import { SplashLoader } from './components/SplashLoader';
 import { TitleScreen } from './components/TitleScreen';
+import { UnlockModal } from './components/UnlockModal';
 import { ColonyPuzzleEngine } from './game/engine';
 import { generateEndlessPuzzle, PUZZLE_LEVELS } from './game/levels';
+import {
+  isLevelFree,
+  loadCachedUnlock,
+  subscribeNativeEntitlement,
+  syncNativeEntitlement,
+} from './game/purchases';
 import { sound } from './game/sound';
 import type {
   GamePhase,
@@ -73,11 +80,29 @@ export default function App() {
   const [outcomeStars, setOutcomeStars] = useState(3);
   const [hintLane, setHintLane] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
+  const [fullUnlocked, setFullUnlocked] = useState<boolean>(() => loadCachedUnlock());
+  const [showUnlockModal, setShowUnlockModal] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    { type: 'level'; index: number } | { type: 'endless' } | null
+  >(null);
 
   const activeLevelRef = useRef(activeLevel);
   activeLevelRef.current = activeLevel;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const fullUnlockedRef = useRef(fullUnlocked);
+  fullUnlockedRef.current = fullUnlocked;
+  const showUnlockModalRef = useRef(showUnlockModal);
+  showUnlockModalRef.current = showUnlockModal;
+
+  useEffect(() => {
+    void syncNativeEntitlement().then((owned) => {
+      setFullUnlocked(owned);
+    });
+    return subscribeNativeEntitlement(() => {
+      setFullUnlocked(true);
+    });
+  }, []);
 
   const handleOutcome = useCallback(
     (outcome: 'VICTORY' | 'GAME_OVER', movesUsed: number, starsEarned: number) => {
@@ -142,10 +167,7 @@ export default function App() {
     };
   }, [handleOutcome]);
 
-  const startCampaignLevel = useCallback((index: number) => {
-    sound.unlock();
-    sound.playClick();
-    const clampedIdx = Math.max(0, Math.min(PUZZLE_LEVELS.length - 1, index));
+  const launchCampaignLevel = useCallback((clampedIdx: number) => {
     const lvl = PUZZLE_LEVELS[clampedIdx];
     setCurrentIndex(clampedIdx);
     setIsEndless(false);
@@ -155,9 +177,7 @@ export default function App() {
     engineRef.current?.loadLevel(lvl, false);
   }, []);
 
-  const startEndless = useCallback(() => {
-    sound.unlock();
-    sound.playClick();
+  const launchEndless = useCallback(() => {
     const lvl = generateEndlessPuzzle();
     setIsEndless(true);
     setActiveLevel(lvl);
@@ -165,6 +185,52 @@ export default function App() {
     setPhase('PLAYING');
     engineRef.current?.loadLevel(lvl, false);
   }, []);
+
+  const startCampaignLevel = useCallback(
+    (index: number) => {
+      sound.unlock();
+      sound.playClick();
+      const clampedIdx = Math.max(0, Math.min(PUZZLE_LEVELS.length - 1, index));
+      const lvl = PUZZLE_LEVELS[clampedIdx];
+      if (!fullUnlockedRef.current && !isLevelFree(lvl.levelNumber)) {
+        setPendingAction({ type: 'level', index: clampedIdx });
+        setShowUnlockModal(true);
+        return;
+      }
+      launchCampaignLevel(clampedIdx);
+    },
+    [launchCampaignLevel]
+  );
+
+  const startEndless = useCallback(() => {
+    sound.unlock();
+    sound.playClick();
+    if (!fullUnlockedRef.current) {
+      setPendingAction({ type: 'endless' });
+      setShowUnlockModal(true);
+      return;
+    }
+    launchEndless();
+  }, [launchEndless]);
+
+  const handleOpenUnlock = useCallback(() => {
+    sound.unlock();
+    sound.playClick();
+    setPendingAction(null);
+    setShowUnlockModal(true);
+  }, []);
+
+  const handleUnlocked = useCallback(() => {
+    setFullUnlocked(true);
+    setShowUnlockModal(false);
+    const action = pendingAction;
+    setPendingAction(null);
+    if (action?.type === 'level') {
+      launchCampaignLevel(action.index);
+    } else if (action?.type === 'endless') {
+      launchEndless();
+    }
+  }, [launchCampaignLevel, launchEndless, pendingAction]);
 
   const handleRestart = useCallback(() => {
     sound.unlock();
@@ -274,6 +340,10 @@ export default function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const listenerPromise = CapApp.addListener('backButton', () => {
+      if (showUnlockModalRef.current) {
+        setShowUnlockModal(false);
+        return;
+      }
       if (phaseRef.current === 'PLAYING') {
         handlePause();
       } else if (
@@ -323,10 +393,12 @@ export default function App() {
           <TitleScreen
             progress={progress}
             selectedLevelIndex={currentIndex}
+            fullUnlocked={fullUnlocked}
             muted={muted}
             onToggleMute={handleToggleMute}
             onStartLevel={startCampaignLevel}
             onStartEndless={startEndless}
+            onOpenUnlock={handleOpenUnlock}
           />
         </div>
       )}
@@ -338,10 +410,26 @@ export default function App() {
           hud={hud}
           starsEarned={outcomeStars}
           hasNextLevel={!isEndless && currentIndex + 1 < PUZZLE_LEVELS.length}
+          nextLevelLocked={
+            !isEndless &&
+            currentIndex + 1 < PUZZLE_LEVELS.length &&
+            !fullUnlocked &&
+            !isLevelFree(PUZZLE_LEVELS[currentIndex + 1].levelNumber)
+          }
           onResume={handleResume}
           onRestart={handleRestart}
           onNextLevel={handleNextLevel}
           onTitleMenu={handleTitleMenu}
+        />
+      )}
+
+      {showUnlockModal && (
+        <UnlockModal
+          onClose={() => {
+            setShowUnlockModal(false);
+            setPendingAction(null);
+          }}
+          onUnlocked={handleUnlocked}
         />
       )}
 

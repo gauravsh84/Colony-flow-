@@ -1,4 +1,4 @@
-import { ArrowRight, Home, Play, RotateCcw, Star } from 'lucide-react';
+import { ArrowRight, Home, Lock, Play, RotateCcw, Star } from 'lucide-react';
 import type { GamePhase, PixelLevelBlueprint, PuzzleHudSnapshot } from '../game/types';
 
 interface OutcomeModalProps {
@@ -7,6 +7,7 @@ interface OutcomeModalProps {
   hud: PuzzleHudSnapshot;
   starsEarned: number;
   hasNextLevel: boolean;
+  nextLevelLocked: boolean;
   onResume: () => void;
   onRestart: () => void;
   onNextLevel: () => void;
@@ -19,6 +20,7 @@ export function OutcomeModal({
   hud,
   starsEarned,
   hasNextLevel,
+  nextLevelLocked,
   onResume,
   onRestart,
   onNextLevel,
@@ -33,7 +35,9 @@ export function OutcomeModal({
 
   const subtitle =
     phase === 'VICTORY'
-      ? `Great teamwork! Every block in ${level.name} was carried away.`
+      ? nextLevelLocked
+        ? `Great teamwork! You finished the free levels—unlock Levels 4–9 & Endless to keep playing.`
+        : `Great teamwork! Every block in ${level.name} was carried away.`
       : phase === 'GAME_OVER'
         ? 'All 5 waiting slots filled with colors still buried inside.'
         : `${level.levelNumber <= 9 ? `Level ${level.levelNumber}: ` : ''}${level.name}`;
@@ -114,8 +118,17 @@ export function OutcomeModal({
               onClick={onNextLevel}
               className="min-h-[48px] w-full rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-extrabold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border-b-4 border-amber-600"
             >
-              <span>Next Level</span>
-              <ArrowRight className="w-4 h-4" />
+              {nextLevelLocked ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  <span>Unlock Levels 4–9 &amp; Endless</span>
+                </>
+              ) : (
+                <>
+                  <span>Next Level</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           )}
 

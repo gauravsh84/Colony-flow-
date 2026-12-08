@@ -1,5 +1,6 @@
-import { Check, Grid2X2, Play, Shuffle, Star, Volume2, VolumeX } from 'lucide-react';
+import { Check, Grid2X2, Lock, Play, Shuffle, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
+import { FREE_LEVEL_COUNT, isLevelFree } from '../game/purchases';
 import { PUZZLE_LEVELS } from '../game/levels';
 import type { LevelProgress, PixelLevelBlueprint } from '../game/types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -7,10 +8,12 @@ import { PWAInstallButton } from './PWAInstallButton';
 interface TitleScreenProps {
   progress: LevelProgress;
   selectedLevelIndex: number;
+  fullUnlocked: boolean;
   muted: boolean;
   onToggleMute: () => void;
   onStartLevel: (index: number) => void;
   onStartEndless: () => void;
+  onOpenUnlock: () => void;
 }
 
 const FEATURE_ART_SRC = '/src/assets/images/colony_flow_feature_art_1796398724862.jpg';
@@ -18,10 +21,12 @@ const FEATURE_ART_SRC = '/src/assets/images/colony_flow_feature_art_179639872486
 export function TitleScreen({
   progress,
   selectedLevelIndex,
+  fullUnlocked,
   muted,
   onToggleMute,
   onStartLevel,
   onStartEndless,
+  onOpenUnlock,
 }: TitleScreenProps) {
   const [showLevels, setShowLevels] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -29,6 +34,7 @@ export function TitleScreen({
 
   const nextLevel: PixelLevelBlueprint =
     PUZZLE_LEVELS[selectedLevelIndex] ?? PUZZLE_LEVELS[0];
+  const nextIsLocked = !fullUnlocked && !isLevelFree(nextLevel.levelNumber);
   const completedCount = progress.completedIds.length;
   const totalStars = Object.values(progress.bestStars).reduce((a, b) => a + b, 0);
 
@@ -88,7 +94,7 @@ export function TitleScreen({
       {/* Main Title Lockup & Actions */}
       <div className="relative z-10 flex-1 flex items-end sm:items-center px-5 sm:px-10 pb-8 sm:pb-0">
         <div className="w-full max-w-lg">
-          {/* Bespoke inline SVG Ant + Pixel Block Lockup */}
+          {/* App Icon + Title */}
           <div className="flex items-center gap-3.5 mb-4">
             <img
               src="/pwa-192x192.png"
@@ -110,9 +116,17 @@ export function TitleScreen({
               onClick={() => onStartLevel(selectedLevelIndex)}
               className="min-h-[50px] px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-display font-extrabold text-base flex items-center gap-2.5 transition-all cursor-pointer whitespace-nowrap shrink-0 border-b-4 border-amber-600"
             >
-              <Play className="w-4 h-4 fill-current" />
+              {nextIsLocked ? (
+                <Lock className="w-4 h-4" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" />
+              )}
               <span>
-                {completedCount > 0 ? `Play Level ${nextLevel.levelNumber}` : 'Play Now'}
+                {nextIsLocked
+                  ? `Unlock Level ${nextLevel.levelNumber}`
+                  : completedCount > 0
+                    ? `Play Level ${nextLevel.levelNumber}`
+                    : 'Play Now'}
               </span>
             </button>
 
@@ -132,11 +146,23 @@ export function TitleScreen({
             >
               <Shuffle className="w-4 h-4 text-amber-300" />
               <span>Endless</span>
+              {!fullUnlocked && <Lock className="w-3.5 h-3.5 text-amber-300" />}
             </button>
+
+            {!fullUnlocked && (
+              <button
+                type="button"
+                onClick={onOpenUnlock}
+                className="min-h-[50px] px-4 py-3 rounded-2xl bg-emerald-900/80 hover:bg-emerald-800 border border-amber-400/50 text-amber-200 font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span>Unlock All</span>
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-emerald-100/75 font-medium tracking-wide">
-            Tap Front Ant Box to Send <span aria-hidden="true">·</span> Keep 5 Slots Open <span aria-hidden="true">·</span> Esc Pause
+            Levels 1–{FREE_LEVEL_COUNT} Free <span aria-hidden="true">·</span> Keep 5 Slots Open <span aria-hidden="true">·</span> Ad-Free
           </p>
         </div>
       </div>
@@ -144,7 +170,9 @@ export function TitleScreen({
       {/* Bottom footer line */}
       <div className="relative z-10 flex items-center justify-between px-5 sm:px-10 pb-safe-footer text-xs text-emerald-100/70">
         <span className="hidden sm:inline">
-          Up Next: Level {nextLevel.levelNumber} · {nextLevel.name}
+          {fullUnlocked
+            ? `Full Colony Unlocked · Up Next: Level ${nextLevel.levelNumber}`
+            : `Up Next: Level ${nextLevel.levelNumber} · ${nextLevel.name}`}
         </span>
         <button
           type="button"
@@ -169,6 +197,7 @@ export function TitleScreen({
                 <h2 className="font-display text-lg font-bold text-white">Garden Levels</h2>
                 <p className="text-xs text-emerald-200/75">
                   {completedCount} of {PUZZLE_LEVELS.length} mosaics cleared
+                  {!fullUnlocked && ` · Levels 1–${FREE_LEVEL_COUNT} Free`}
                 </p>
               </div>
               <button
@@ -184,6 +213,8 @@ export function TitleScreen({
               {PUZZLE_LEVELS.map((lvl, idx) => {
                 const done = progress.completedIds.includes(lvl.id);
                 const stars = progress.bestStars[lvl.id] ?? 0;
+                const locked = !fullUnlocked && !isLevelFree(lvl.levelNumber);
+
                 return (
                   <button
                     key={lvl.id}
@@ -192,13 +223,17 @@ export function TitleScreen({
                       setShowLevels(false);
                       onStartLevel(idx);
                     }}
-                    className="min-h-[78px] text-left p-3.5 rounded-xl bg-[#1d3b24] hover:bg-[#254b2e] border border-emerald-800/70 hover:border-amber-400/70 transition-colors cursor-pointer flex items-start justify-between gap-3"
+                    className={`min-h-[78px] text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                      locked
+                        ? 'bg-[#172f1d] hover:bg-[#1e3d26] border-emerald-900/80 hover:border-amber-400/60'
+                        : 'bg-[#1d3b24] hover:bg-[#254b2e] border-emerald-800/70 hover:border-amber-400/70'
+                    }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-xs text-emerald-200/75 font-mono-tabular mb-0.5">
                         <span>Level {String(lvl.levelNumber).padStart(2, '0')}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{lvl.totalBlocks} blocks</span>
+                        <span>{locked ? 'Full Game' : `${lvl.totalBlocks} blocks`}</span>
                       </div>
                       <div className="font-display font-semibold text-white text-sm truncate">
                         {lvl.name}
@@ -216,10 +251,16 @@ export function TitleScreen({
                         ))}
                       </div>
                     </div>
-                    {done && (
-                      <span className="w-6 h-6 rounded-md bg-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-                        <Check className="w-4 h-4" />
+                    {locked ? (
+                      <span className="w-7 h-7 rounded-lg bg-amber-400/15 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                        <Lock className="w-4 h-4" />
                       </span>
+                    ) : (
+                      done && (
+                        <span className="w-6 h-6 rounded-md bg-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+                          <Check className="w-4 h-4" />
+                        </span>
+                      )
                     )}
                   </button>
                 );
@@ -243,15 +284,9 @@ export function TitleScreen({
               CubieAnts works offline and does not collect, track, or share personal data with third parties.
             </p>
             <p className="text-sm text-emerald-100/75 leading-relaxed mb-5">
-              Puzzle progress and earned stars are saved locally on your device. No account, ads, or special permissions are used.
+              Puzzle progress and optional one-time Full Colony Unlock status are saved locally on your device. Any optional purchase is processed securely by Google Play or Apple App Store behind a parent check, with zero ads or personal tracking.
             </p>
-            <div className="flex items-center justify-between gap-3">
-              <a
-                href="/privacy.html"
-                className="text-xs text-amber-300 hover:underline"
-              >
-                View standalone policy
-              </a>
+            <div className="flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setShowPrivacy(false)}

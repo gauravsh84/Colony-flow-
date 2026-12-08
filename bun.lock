@@ -9,6 +9,7 @@
         "@capacitor/core": "^9.0.0",
         "@capacitor/haptics": "^9.0.0",
         "@capacitor/splash-screen": "^9.0.2",
+        "@capgo/native-purchases": "^9.0.0",
         "@fontsource/jetbrains-mono": "^5.3.0",
         "@fontsource/outfit": "^5.3.0",
         "@fontsource/plus-jakarta-sans": "^5.3.0",
@@ -229,6 +230,8 @@
     "@capacitor/haptics": ["@capacitor/haptics@9.0.0", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-WQCYaUm8Mq84JeB7vhfnChZuNjSZsTMa8hYRNhsEVwPKCuToMx3kKe3E2l6p21PjA1eeaEpbG2WXIf3uXjhIbw=="],
 
     "@capacitor/splash-screen": ["@capacitor/splash-screen@9.0.2", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-QqgT53tX5Pi1GcdDdvjUAX5bV3sn5+ULZh+F53VIpYvc+vh804zkcgoGYHHFxfv/dicXe+mYZ/YX3r1ZKaFwTA=="],
+
+    "@capgo/native-purchases": ["@capgo/native-purchases@9.0.0", "", { "peerDependencies": { "@capacitor/core": "^9.0.0" } }, "sha512-NyURX+UvMFdIp60L1DgrB4mzYs3aivzQt2/cIrji+c/MZKFeeJVHcqjxjl1bpy77euVPNg6Siglm+0vGnb6GAg=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.25.12", "", { "os": "aix", "cpu": "ppc64" }, "sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA=="],
 
